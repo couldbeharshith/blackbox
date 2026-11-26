@@ -37,3 +37,14 @@ kind delete cluster --name blackbox
 The services emit OTLP over HTTP to the Collector. Prometheus scrapes the Collector, Loki ingests OTLP logs, and Tempo receives spans over OTLP/gRPC. Grafana is available at [localhost:3001](http://localhost:3001). The gateway returns the request's trace ID in `X-Blackbox-Trace`.
 
 HTTP uses W3C Trace Context. Orders injects the publish span into the Kafka message headers and the worker restores it as the parent context when consuming the message.
+
+## Dashboard
+
+Open [localhost:3000](http://localhost:3000) after Compose starts. The landing page shows the latest completed order trace. The dashboard reads real Prometheus, Loki, and Tempo data through the control API.
+
+For kind, forward the dashboard and Grafana ports in two terminals:
+
+```sh
+kubectl --context kind-blackbox -n blackbox port-forward svc/frontend 3000:3000
+kubectl --context kind-blackbox -n blackbox port-forward svc/grafana 3001:3000
+```

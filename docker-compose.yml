@@ -17,6 +17,17 @@ x-app-env: &app-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
 
 services:
+  frontend:
+    image: blackbox-frontend:local
+    pull_policy: never
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      BLACKBOX_CONTROL_URL: http://control:8000
+      BLACKBOX_GRAFANA_PUBLIC_URL: ${BLACKBOX_GRAFANA_PUBLIC_URL:-http://localhost:3001}
+    depends_on: [control]
+    ports: ["127.0.0.1:3000:3000"]
+
   gateway:
     <<: *python
     command: [services.gateway.main:app, --host, 0.0.0.0, --port, "8000", --no-access-log]

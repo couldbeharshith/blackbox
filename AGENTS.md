@@ -6,6 +6,7 @@ This file provides guidance to all AI Agents when working with code in this repo
 
 BLACKBOX is a local distributed-systems observability and chaos engineering lab. FastAPI services simulate order traffic through HTTP and a Kafka consumer group.
 
+- `frontend/` is the Next.js dashboard. Bun pins its dependencies in `frontend/bun.lock`.
 - `services/` contains the gateway, orders producer, and worker.
 - `backend/` contains the control API, telemetry queries, infrastructure polling, and SQLite setup. `blackbox/` holds shared Python models and settings.
 - `observability/` provisions Collector, Prometheus, Loki, Tempo, and Grafana.
@@ -14,6 +15,7 @@ BLACKBOX is a local distributed-systems observability and chaos engineering lab.
 ## Commands
 
 ```sh
+cd frontend && bun install --frozen-lockfile && bun run build  # Build the web app.
 uv sync --locked                  # Install the Python tools and dependencies.
 docker compose up --build -d      # Start the services and Kafka.
 docker compose down               # Stop Compose and keep volumes.
@@ -34,7 +36,8 @@ Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays 
 
 ### Non-obvious details
 
-- Host ports are 8100 (control) and 8101 (gateway). Container HTTP ports are 8000.
+- `frontend/app/api/blackbox/[...path]/route.ts` forwards allowlisted same-origin requests to the control API.
+- Host ports are 3000 (dashboard), 3001 (Grafana), 8100 (control) and 8101 (gateway). Container HTTP ports are 8000.
 - `backend.telemetry_api` keeps the PromQL catalog and normalizes Loki and Tempo responses for the frontend.
 - Kafka uses three partitions. Orders and worker autoscalers cap at three replicas.
 

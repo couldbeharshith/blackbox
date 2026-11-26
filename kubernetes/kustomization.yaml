@@ -5,6 +5,7 @@ resources:
   - namespace.yaml
   - kafka.yaml
   - apps.yaml
+  - frontend.yaml
   - scaling.yaml
   - observability.yaml
   - control-access.yaml
