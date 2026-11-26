@@ -31,13 +31,14 @@ def internal_authorized(key: str):
 
 def burn_cpu(seconds: float):
     if not CPU_SLOT.acquire(blocking=False):
-        return
+        return False
     try:
         deadline = time.thread_time() + seconds
         value = 1
         while time.thread_time() < deadline:
             for _ in range(500):
                 value = (value * 1664525 + 1013904223) & 0xFFFFFFFF
+        return True
     finally:
         CPU_SLOT.release()
 
@@ -107,9 +108,8 @@ class Faults:
             self.mark(latency)
             await asyncio.sleep(latency.severity * 0.02)
         cpu = self.get("cpu")
-        if cpu:
+        if cpu and await asyncio.to_thread(burn_cpu, cpu.severity * 0.002):
             self.mark(cpu)
-            await asyncio.to_thread(burn_cpu, cpu.severity * 0.002)
         slowdown = self.get("kafka_slowdown")
         if not http and slowdown:
             self.mark(slowdown)

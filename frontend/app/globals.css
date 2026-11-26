@@ -179,7 +179,8 @@ tbody tr:hover { background: #152036; }
 .panel-link { padding: 12px 15px; display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .panel-copy { padding: 10px 15px; color: var(--muted); }
 .flow-container { height: 329px; background: #0c1422; }
-.topology-node { position: relative; display: grid; grid-template-columns: 32px 1fr; gap: 2px 8px; align-items: center; width: 166px; min-height: 75px; padding: 10px 8px; border-radius: 6px; border: 1px solid #3b4d6a; background: #15203a; color: var(--text); }
+.topology-node { position: relative; width: 166px; min-height: 75px; border-radius: 6px; border: 1px solid #3b4d6a; background: #15203a; color: var(--text); }
+.topology-node-body { display: grid; grid-template-columns: 32px 1fr; gap: 2px 8px; align-items: center; min-height: 73px; width: 100%; padding: 10px 8px; text-align: left; }
 .topology-node-selected { border-color: #7fa5ff; box-shadow: 0 0 0 2px #4b6fc055; }
 .topology-icon { color: #a1baff; grid-row: span 2; display: grid; place-items: center; background: #243352; width: 32px; height: 32px; border-radius: 4px; }
 .topology-node strong { font-size: .95rem; white-space: nowrap; }

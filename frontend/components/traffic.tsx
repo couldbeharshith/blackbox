@@ -43,11 +43,11 @@ export function SendOrder({ compact = false }: { compact?: boolean }) {
 }
 
 export function TrafficPanel() {
-  const { data, error } = useLive<Traffic>("traffic", 3000);
-  const [change, setChange] = useState<string>();
+  const [revision, refresh] = useState(0);
+  const { data, error } = useLive<Traffic>(`traffic?refresh=${revision}`, 3000);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
-  const mode = change ?? data?.profile ?? "off";
+  const mode = data?.profile ?? "off";
   const profile = data?.profiles[mode];
   const newest = data?.events.at(0);
 
@@ -55,8 +55,8 @@ export function TrafficPanel() {
     setSaving(true);
     setSaveError(undefined);
     try {
-      const result = await api<Traffic>("traffic", { method: "POST", body: JSON.stringify({ profile: value }) });
-      setChange(result.profile);
+      await api<Traffic>("traffic", { method: "POST", body: JSON.stringify({ profile: value }) });
+      refresh((current) => current + 1);
     } catch (err) {
       setSaveError((err as Error).message);
     } finally {

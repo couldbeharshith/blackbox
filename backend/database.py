@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import JSON, Column, String, create_engine, event
+from sqlalchemy import JSON, Column, Integer, String, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from blackbox.config import DATABASE_URL
@@ -15,6 +15,13 @@ class Setting(Base):
 
     key = Column(String, primary_key=True)
     value = Column(JSON, nullable=False)
+
+
+class DemoReceipt(Base):
+    __tablename__ = "demo_receipts"
+
+    id = Column(Integer, primary_key=True)
+    data = Column(JSON, nullable=False)
 
 
 class ExperimentRecord(Base):

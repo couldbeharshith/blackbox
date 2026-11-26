@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import psutil
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
@@ -126,6 +127,11 @@ class Telemetry:
                 logging.getLogger(namespace).setLevel(logging.WARNING)
 
     def instrument(self, app: FastAPI):
+        @app.exception_handler(HTTPException)
+        async def report_http_exception(request: Request, exception: HTTPException):
+            request.state.error_detail = exception.detail
+            return await http_exception_handler(request, exception)
+
         @app.middleware("http")
         async def collect(request: Request, call_next):
             url = request.url.path
@@ -149,7 +155,9 @@ class Telemetry:
                 self.requests.add(1, labels)
                 self.duration.record(time.perf_counter() - started, labels)
                 if status >= 400:
-                    logger.log(logging.ERROR if status >= 500 else logging.WARNING, "HTTP request failed",
+                    reason = getattr(request.state, "error_detail", None)
+                    message = reason if isinstance(reason, str) else "HTTP request failed"
+                    logger.log(logging.ERROR if status >= 500 else logging.WARNING, message,
                                extra={"http_status": status, "route": route})
 
         FastAPIInstrumentor.instrument_app(

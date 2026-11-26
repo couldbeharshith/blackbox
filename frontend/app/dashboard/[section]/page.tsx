@@ -25,7 +25,7 @@ export default async function DashboardSection({ params, searchParams }: Props) 
     const initial = {
       tab: (valid(query.tab, ["metrics", "logs", "traces"]) || "metrics") as Tab,
       service: valid(query.service, ["gateway", "orders", "worker", "control"]),
-      level: valid(query.level, ["ERROR", "INFO", "WARNING"]), trace, grafana: query.grafana === "1",
+      level: valid(query.level, ["ERROR", "INFO", "WARNING"]), trace,
       base: (process.env.BLACKBOX_GRAFANA_PUBLIC_URL ?? "http://localhost:3001").replace(/\/$/, ""),
     };
     return <TelemetryExplorer key={JSON.stringify(initial)} initial={initial} />;

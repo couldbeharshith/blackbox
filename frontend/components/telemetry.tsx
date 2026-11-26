@@ -27,7 +27,7 @@ function exploreUrl(base: string, tab: Tab, query: string, window: Window, trace
   return `${base}/explore?${new URLSearchParams({ schemaVersion: "1", panes: JSON.stringify(panes), orgId: "1" })}`;
 }
 
-type Options = { tab: Tab; service: string; level: string; trace: string; grafana: boolean; base: string };
+type Options = { tab: Tab; service: string; level: string; trace: string; base: string };
 
 export function TelemetryExplorer({ initial }: { initial: Options }) {
   const [tab, selectTab] = useState<Tab>(initial.tab);
@@ -41,7 +41,7 @@ export function TelemetryExplorer({ initial }: { initial: Options }) {
   const metrics = useLive<{ label: string; unit: string; query: string; series: Sample[] }>(tab === "metrics" ? `metrics?key=${metric}&window=${window}` : null);
   const logs = useLive<{ entries: LogEntry[]; query: string }>(tab === "logs" ? `logs?service=${service}&level=${level}&trace_id=${logTrace}` : null);
   const traces = useLive<{ entries: TraceResult[]; query: string }>(tab === "traces" ? `traces?service=${service}` : null);
-  const traceDetail = useLive<Trace>(tab === "traces" && trace ? `traces/${trace}` : null, 0);
+  const traceDetail = useLive<Trace>(tab === "traces" && trace ? `traces/${trace}` : null, 3500);
   const query = tab === "metrics" ? metrics.data?.query : tab === "logs" ? logs.data?.query : traces.data?.query;
   const view = query || (tab === "traces" && trace) ? exploreUrl(initial.base, tab, query ?? "", window, tab === "traces" ? trace || undefined : undefined) : initial.base;
   const showTrace = (id: string) => {
@@ -81,7 +81,7 @@ export function TelemetryExplorer({ initial }: { initial: Options }) {
         </tr>)}</tbody></table></div> : <Empty message="No traces match this service." />}
       </Panel>
     </>}
-    <Panel title="Grafana dashboards" detail="Open the provisioned dashboards for deeper analysis." className="lower-charts" action={<Radio size={17} />}>
+    <Panel id="provisioned-dashboards" title="Grafana dashboards" detail="Open the provisioned dashboards for deeper analysis." className="lower-charts" action={<Radio size={17} />}>
       <dl className="measure-list">{dashboardLinks.map(([uid, name]) => <div key={uid}><dt><Link href={`${initial.base}/d/blackbox-${uid}`} target="_blank" rel="noreferrer">{name}</Link></dt><dd><ArrowUpRight size={15} /></dd></div>)}</dl>
     </Panel>
   </>;

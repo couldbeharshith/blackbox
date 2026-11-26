@@ -138,10 +138,10 @@ async def trace_list(client, service="", limit=20, completed=False):
     data = await fetch(client, "tempo", "/api/search",
                        params={"q": query, "limit": limit, "start": end - 3600, "end": end})
     return {"query": query, "entries": [{
-        "trace_id": item.get("traceID"), "service": item.get("rootServiceName"),
+        "trace_id": item["traceID"].zfill(32), "service": item.get("rootServiceName"),
         "operation": item.get("rootTraceName"), "duration_ms": item.get("durationMs"),
         "time": int(item.get("startTimeUnixNano", "0")) / 1e9,
-    } for item in data.get("traces", [])]}
+    } for item in data.get("traces", []) if item.get("traceID")]}
 
 
 @router.get("/traces")
@@ -201,7 +201,12 @@ async def hero_trace(request: Request):
         client = request.app.state.http
         result = await trace_list(client, limit=5, completed=True)
         for entry in result["entries"]:
-            detail = await trace_detail(client, entry["trace_id"])
+            try:
+                detail = await trace_detail(client, entry["trace_id"])
+            except HTTPException as exc:
+                if exc.status_code == 404:
+                    continue
+                raise
             if {"gateway", "orders", "worker"} <= {span["service"] for span in detail["spans"]}:
                 return detail
     except (HTTPException, httpx.HTTPError):

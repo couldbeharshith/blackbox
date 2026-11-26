@@ -357,6 +357,8 @@ spec:
           value: 'true'
         - name: GF_AUTH_ANONYMOUS_ORG_ROLE
           value: Viewer
+        - name: GF_USERS_VIEWERS_CAN_EDIT
+          value: 'true'
         - name: GF_ANALYTICS_REPORTING_ENABLED
           value: 'false'
         - name: GF_ANALYTICS_CHECK_FOR_UPDATES

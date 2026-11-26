@@ -8,8 +8,9 @@ from typing import Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from sqlalchemy import delete, select
 
-from backend.database import Setting
+from backend.database import DemoReceipt, Setting
 from blackbox.config import DEMO, GATEWAY_URL
 
 PROFILES = {
@@ -21,6 +22,7 @@ PROFILES = {
 Profile = Literal["off", "steady", "bursty", "concurrent"]
 Scenario = Literal["valid", "invalid_order", "invalid_token"]
 router = APIRouter(prefix="/api")
+RECEIPT_LIMIT = 20
 
 
 class ChangeProfile(BaseModel):
@@ -36,13 +38,14 @@ class Traffic:
         self.client = client
         self.sessions = sessions
         self.mode = "off"
-        self.events: deque = deque(maxlen=20)
         self.token = None
         self.token_until = 0.0
         self.token_lock = asyncio.Lock()
         self.manual_slots = asyncio.Semaphore(4)
-        if DEMO:
-            with sessions() as session:
+        with sessions() as session:
+            receipts = session.scalars(select(DemoReceipt.data).order_by(DemoReceipt.id.desc()).limit(RECEIPT_LIMIT))
+            self.events = deque(receipts, maxlen=RECEIPT_LIMIT)
+            if DEMO:
                 setting = session.get(Setting, "traffic_profile")
                 configured = setting.value if setting else os.getenv("BLACKBOX_TRAFFIC_PROFILE", "off")
                 self.mode = configured if configured in PROFILES else "off"
@@ -86,6 +89,13 @@ class Traffic:
         except (httpx.HTTPError, KeyError, ValueError):
             result["error"] = "Gateway did not complete the request"
         result["duration_ms"] = round((time.perf_counter() - started) * 1000, 2)
+        if source == "manual":
+            with self.sessions() as session:
+                session.add(DemoReceipt(data=result))
+                session.flush()
+                recent = select(DemoReceipt.id).order_by(DemoReceipt.id.desc()).limit(RECEIPT_LIMIT)
+                session.execute(delete(DemoReceipt).where(DemoReceipt.id.not_in(recent)))
+                session.commit()
         self.events.appendleft(result)
         return result
 

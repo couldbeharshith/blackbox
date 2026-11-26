@@ -27,7 +27,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand /><span>Observability lab</span></div>
       <nav aria-label="Dashboard navigation">{sections.map(({ href, title, icon: Icon }) => <Link href={href} key={href} aria-current={active.href === href ? "page" : undefined}><Icon size={18} /><span>{title}</span></Link>)}</nav>
-      <div className="sidebar-bottom"><a href="/dashboard/telemetry?grafana=1"><Radio size={17} /> Grafana views <ArrowUpRight size={14} /></a></div>
+      <div className="sidebar-bottom"><Link href="/dashboard/telemetry#provisioned-dashboards"><Radio size={17} /> Grafana views <ArrowUpRight size={14} /></Link></div>
     </aside>
     <div className="dash-content">
       <header className="dash-top"><span><Link href="/dashboard">Workspace</Link> <i>/</i> {active.title}</span><span className={`environment-state ${state.data ? "environment-online" : ""}`}><i />{state.error ? "Disconnected" : state.data ? mode : "Connecting"}</span></header>

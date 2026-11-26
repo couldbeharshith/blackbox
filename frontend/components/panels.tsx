@@ -7,8 +7,8 @@ export function PageHeader({ title, description, children }: { title: string; de
   return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div>{children}</div>;
 }
 
-export function Panel({ title, detail, children, action, className = "" }: { title: string; detail?: string; children: ReactNode; action?: ReactNode; className?: string }) {
-  return <section className={`panel ${className}`}><header className="panel-heading"><div><h2>{title}</h2>{detail && <p>{detail}</p>}</div>{action}</header>{children}</section>;
+export function Panel({ id, title, detail, children, action, className = "" }: { id?: string; title: string; detail?: string; children: ReactNode; action?: ReactNode; className?: string }) {
+  return <section id={id} className={`panel ${className}`}><header className="panel-heading"><div><h2>{title}</h2>{detail && <p>{detail}</p>}</div>{action}</header>{children}</section>;
 }
 
 export function Empty({ message }: { message: string }) {

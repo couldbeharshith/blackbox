@@ -10,13 +10,18 @@ BLACKBOX is a local distributed-systems observability and chaos engineering lab.
 - `services/` contains the gateway, orders producer, and worker.
 - `backend/` contains the control API, telemetry queries, infrastructure polling, and SQLite setup. `blackbox/` holds shared Python models and settings.
 - `observability/` provisions Collector, Prometheus, Loki, Tempo, and Grafana.
+- `simulations/` has the k6 runner. `tests/` and `frontend/e2e/` cover pytest and Playwright.
 - `kubernetes/` contains native Kustomize manifests for the kind cluster.
 
 ## Commands
 
 ```sh
 (cd frontend && bun install --frozen-lockfile && bun run build)  # Build the web app.
-uv sync --locked                  # Install the Python tools and dependencies.
+uv sync --locked                  # Install Python dependencies.
+uv run pytest -q -m 'not integration'  # Run local unit tests.
+BLACKBOX_INTEGRATION=1 uv run pytest -q -m integration  # Test the running demo stack.
+(cd frontend && BLACKBOX_BROWSER_DEMO=1 bun run test:e2e)  # Exercise the dashboard and Grafana.
+k6 run simulations/orders.js      # Send bounded load through the gateway.
 docker compose up --build -d      # Start the services and Kafka.
 docker compose down               # Stop Compose and keep volumes.
 ./scripts/kind-up.sh              # Build, load, and deploy into kind-blackbox.
@@ -24,7 +29,7 @@ docker compose down               # Stop Compose and keep volumes.
 
 ## Runtime Dependencies
 
-Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays false while the Kafka clients connect. Metrics Server supplies pod resource usage and HPA inputs on kind. The Collector serves Prometheus metrics, sends OTLP logs to Loki, and forwards spans to Tempo.
+Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays false while the Kafka clients connect. Metrics Server supplies pod resource usage and HPA inputs on kind. The Collector serves Prometheus metrics, sends OTLP logs to Loki, and forwards spans to Tempo. Demo JWT signing uses `BLACKBOX_JWT_SECRET`. Gateway forwarding and fault polling use a matching `BLACKBOX_INTERNAL_KEY` across containers.
 
 ## Architecture
 
@@ -32,7 +37,7 @@ Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays 
 2. `orders.main.accept_order` returns 202 after Kafka acknowledges the event on `blackbox.orders`.
 3. `worker.main.consume` processes events in group `blackbox.worker` and commits the next offset after processing.
 4. `blackbox.telemetry` passes W3C context through HTTP and Kafka and emits correlated OTLP traces, metrics, and logs.
-5. The control API starts bounded traffic against the gateway and saves the selected profile and experiment history.
+5. The control API starts bounded traffic against the gateway and saves the traffic profile, experiment history, and the last 20 one-off request receipts.
 6. The singleton control deployment owns the SQLite PVC. `backend.database.database` initializes the schema and enables WAL.
 
 ### Non-obvious details
@@ -42,6 +47,7 @@ Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays 
 - `backend.telemetry_api` keeps the PromQL catalog and normalizes Loki and Tempo responses for the frontend.
 - In demo mode, services poll `/internal/faults/{target}` every 750 ms and enforce an absolute expiration even if control is unavailable.
 - `backend.experiments.Experiments.tick` samples Prometheus every five seconds during runs and compares recovery to the baseline.
+- `scripts/kind-up.sh` applies observability ConfigMaps from `observability/`. Pod deletion RBAC is opt-in and limited to the `blackbox` namespace.
 - Kafka uses three partitions. Orders and worker autoscalers cap at three replicas.
 
 ## Misc

@@ -4,10 +4,10 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Too
 import { Empty } from "@/components/panels";
 import { names, readNumber, timeLabel, type Sample } from "@/lib/types";
 
-const seriesColors: Record<string, string> = { gateway: "#5B8CFF", orders: "#39C5D8", worker: "#A992F5", value: "#5B8CFF" };
+const seriesColors: Record<string, string> = { gateway: "#5B8CFF", orders: "#39C5D8", worker: "#A992F5", control: "#F3B879", value: "#5B8CFF" };
 
 export function TimeChart({ samples, unit, keys, height = 218, label = "Value", highlight }: { samples?: Sample[]; unit: string; keys?: string[]; height?: number; label?: string; highlight?: [number, number] }) {
-  const visible = (keys ?? ["gateway", "orders", "worker", "value"]).filter((name) => samples?.some((row) => row[name] != null));
+  const visible = (keys ?? ["gateway", "orders", "worker", "control", "value"]).filter((name) => samples?.some((row) => row[name] != null));
   if (!samples?.length || !visible.length) return <Empty message="Waiting for samples in this time window." />;
   const series = (name: string) => names[name as keyof typeof names] ?? label;
   return <div className="data-chart">
