@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: blackbox-pod-restart
+  namespace: blackbox
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: blackbox-pod-restart
+  namespace: blackbox
+subjects:
+  - kind: ServiceAccount
+    name: blackbox-control
+    namespace: blackbox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: blackbox-pod-restart

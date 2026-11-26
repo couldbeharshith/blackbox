@@ -11,11 +11,13 @@ from pydantic import ValidationError
 from opentelemetry.trace import SpanKind
 
 from blackbox.config import GROUP, KAFKA, TOPIC
+from blackbox.faults import Faults
 from blackbox.models import OrderEvent
 from blackbox.telemetry import BUCKETS, Telemetry, incoming_context, set_span_error
 
 logger = logging.getLogger(__name__)
 telemetry = Telemetry("worker")
+faults = Faults("worker", telemetry)
 processed = telemetry.meter.create_counter("blackbox_kafka_messages_processed")
 failed = telemetry.meter.create_counter("blackbox_worker_failures")
 retried = telemetry.meter.create_counter("blackbox_worker_retries")
@@ -81,6 +83,12 @@ async def handle_message(consumer, partition, message):
     ):
         with telemetry.tracer.start_as_current_span("worker.process") as span:
             started = time.perf_counter()
+            while faults.unready:
+                fault = faults.get("service_failure")
+                if fault:
+                    faults.mark(fault)
+                await asyncio.sleep(1)
+            await faults.apply()
             outcome = await process_event(message.value)
             labels = {**telemetry.labels, "outcome": outcome}
             processed.add(1, labels)
@@ -95,7 +103,7 @@ async def consume(app: FastAPI):
         consumer = AIOKafkaConsumer(
             TOPIC, bootstrap_servers=KAFKA, group_id=GROUP,
             auto_offset_reset="earliest", enable_auto_commit=False,
-            max_poll_interval_ms=60_000, request_timeout_ms=10_000,
+            max_poll_interval_ms=240_000, request_timeout_ms=10_000,
         )
         sampler = None
         try:
@@ -103,6 +111,9 @@ async def consume(app: FastAPI):
             app.state.consumer = consumer
             sampler = asyncio.create_task(record_lag(consumer))
             while True:
+                if faults.unready:
+                    await asyncio.sleep(0.5)
+                    continue
                 records = await consumer.getmany(timeout_ms=500, max_records=1)
                 for partition, messages in records.items():
                     for message in messages:
@@ -123,7 +134,8 @@ async def lifespan(app: FastAPI):
     app.state.consumer = None
     task = asyncio.create_task(consume(app))
     try:
-        yield
+        async with faults.lifespan():
+            yield
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
@@ -139,6 +151,8 @@ async def health():
 
 @app.get("/readyz")
 async def ready(request: Request):
+    if faults.unready:
+        raise HTTPException(503, "Service failure experiment is active")
     if request.app.state.consumer is None:
         raise HTTPException(503, "Kafka consumer is connecting")
     return {"service": "worker", "status": "ready"}

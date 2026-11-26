@@ -39,7 +39,7 @@ export function Topology() {
   }));
   const edgeData = [
     { source: "gateway", target: "orders", label: "HTTP", rate: metric.rate?.orders },
-    { source: "orders", target: "kafka", label: "Publish", rate: metric.rate?.orders },
+    { source: "orders", target: "kafka", label: "Publish", rate: data?.summary.published_rate },
     { source: "kafka", target: "worker", label: "Consume", rate: data?.summary.worker_rate },
   ];
   const edges: Edge[] = edgeData.map(({ source, target, label, rate }) => ({

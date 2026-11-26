@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { InfrastructurePage } from "@/components/infrastructure";
-import { Empty, PageHeader, Panel } from "@/components/panels";
+import { ChaosLab, ExperimentHistory } from "@/components/experiments";
 import { TelemetryExplorer, type Tab } from "@/components/telemetry";
 import { Topology } from "@/components/topology";
 
@@ -30,9 +30,7 @@ export default async function DashboardSection({ params, searchParams }: Props) 
     };
     return <TelemetryExplorer key={JSON.stringify(initial)} initial={initial} />;
   }
-  if (section === "chaos" || section === "history") return <>
-    <PageHeader title={titles[section]} description="Inspect controlled failures and their impact on the running services." />
-    <Panel title="Experiments"><Empty message="Waiting for the experiment controller." /></Panel>
-  </>;
+  if (section === "chaos") return <ChaosLab />;
+  if (section === "history") return <ExperimentHistory />;
   notFound();
 }

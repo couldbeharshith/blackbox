@@ -19,6 +19,7 @@ export type Trace = { trace_id: string; spans: Span[] };
 export type Overview = {
   generated_at: number;
   metrics_available: boolean;
+  active_experiments: number;
   summary: Record<string, number | null>;
   series: Record<MetricKey, Sample[]>;
   service_metrics: Record<string, Record<string, number | null>>;

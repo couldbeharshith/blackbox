@@ -11,11 +11,13 @@ from opentelemetry.trace import get_current_span
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from blackbox.config import INTERNAL_KEY, JWT_SECRET, ORDERS_URL
+from blackbox.faults import Faults
 from blackbox.models import Credentials, Order
 from blackbox.telemetry import Telemetry, set_span_error
 
 DEMO_USERS = {"operator": "blackbox-demo", "observer": "blackbox-demo"}
 telemetry = Telemetry("gateway")
+faults = Faults("gateway", telemetry)
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -25,15 +27,22 @@ async def lifespan(app: FastAPI):
         HTTPXClientInstrumentor.instrument_client(client, tracer_provider=telemetry.trace_provider,
                                                    meter_provider=telemetry.meter_provider)
         app.state.client = client
-        yield
+        async with faults.lifespan():
+            yield
 
 
 app = FastAPI(title="BLACKBOX Gateway", lifespan=lifespan)
 
 
 @app.get("/healthz")
-@app.get("/readyz")
 async def health():
+    return {"service": "gateway", "status": "alive"}
+
+
+@app.get("/readyz")
+async def ready():
+    if faults.unready:
+        raise HTTPException(503, "Service failure experiment is active")
     return {"service": "gateway", "status": "ready"}
 
 
@@ -70,6 +79,7 @@ def authenticated_user(credentials: HTTPAuthorizationCredentials | None = Depend
 @app.post("/orders", status_code=202)
 async def create_order(order: Order, request: Request, user: str = Depends(authenticated_user)):
     with telemetry.tracer.start_as_current_span("gateway.route_order"):
+        await faults.apply(http=True)
         return await route_order(order, request, user)
 
 

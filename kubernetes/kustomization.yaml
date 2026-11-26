@@ -13,6 +13,7 @@ configMapGenerator:
   - name: blackbox-config
     literals:
       - BLACKBOX_KAFKA=kafka:9092
+      - BLACKBOX_CONTROL_URL=http://control:8000
       - BLACKBOX_GATEWAY_URL=http://gateway:8000
       - BLACKBOX_ORDERS_URL=http://orders:8000
       - BLACKBOX_WORKER_URL=http://worker:8000

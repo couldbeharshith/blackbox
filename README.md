@@ -48,3 +48,9 @@ For kind, forward the dashboard and Grafana ports in two terminals:
 kubectl --context kind-blackbox -n blackbox port-forward svc/frontend 3000:3000
 kubectl --context kind-blackbox -n blackbox port-forward svc/grafana 3001:3000
 ```
+
+## Run a fault
+
+Opt in with `BLACKBOX_DEMO=true BLACKBOX_TRAFFIC_PROFILE=steady docker compose up --build -d`. Open Chaos Lab, choose **Latency injection** for **Order Service**, and run it for 30 seconds. The gateway and orders latency charts show the change. Experiment History captures baseline, peak, and recovery measurements.
+
+For the pod restart experiment, opt in with `BLACKBOX_DEMO=true BLACKBOX_POD_RESTART=true ./scripts/kind-up.sh`. The controller only accepts a ready gateway, order, or worker pod in the `blackbox` namespace. It uses a Kubernetes UID precondition and waits for the deployment to replace the pod.

@@ -4,6 +4,7 @@ import { Activity, ArrowUpRight, CircleGauge, Cpu, FlaskConical, HeartPulse, Rad
 import Link from "next/link";
 import { useState } from "react";
 import { TimeChart } from "@/components/chart";
+import { SendOrder, TrafficPanel } from "@/components/traffic";
 import { Empty, ErrorNotice, PageHeader, Panel, Status, WindowSelect } from "@/components/panels";
 import { useLive } from "@/lib/api";
 import { names, readNumber, timeLabel, type LogEntry, type Overview as OverviewData, type Window } from "@/lib/types";
@@ -27,11 +28,11 @@ export function Overview() {
     { label: "HTTP 5xx rate", value: readNumber(summary.errors, 2), unit: "%", icon: TriangleAlert },
     { label: "p95 latency", value: readNumber(summary.p95, 0), unit: "ms", icon: Timer },
     { label: "Ready services", value: health.length ? `${health.filter((item) => item.ready).length}/${health.length}` : "—", unit: "", icon: HeartPulse },
-    { label: "Active experiments", value: "—", unit: "", icon: FlaskConical },
+    { label: "Active experiments", value: readNumber(data?.active_experiments, 0), unit: "", icon: FlaskConical },
   ];
   return <>
     <PageHeader title="Overview" description="Watch requests, service health, and live signals across BLACKBOX.">
-      <div className="heading-actions"><WindowSelect value={window} onChange={setWindow} /></div>
+      <div className="heading-actions"><WindowSelect value={window} onChange={setWindow} /><SendOrder compact /></div>
     </PageHeader>
     <ErrorNotice message={error ?? (data && !data.metrics_available ? "Prometheus is unavailable. Service probes update independently." : undefined)} />
     <section className="metric-strip" aria-label="Key metrics">{cards.map(({ label, value, unit, icon: Icon }) => <div className="kpi" key={label}><span><Icon size={15} />{label}</span><strong>{value} {unit && value !== "—" && <small>{unit}</small>}</strong></div>)}</section>
@@ -52,5 +53,6 @@ export function Overview() {
       <Panel title="HTTP error rate" detail="5xx responses as a share of requests" action={<TriangleAlert size={17} />}><TimeChart samples={data?.series?.errors} unit="%" height={160} /></Panel>
       <Panel title="Kafka backlog" detail="Offsets behind the worker group" action={<Cpu size={17} />}><TimeChart samples={data?.series?.lag} unit="messages" height={160} label="Consumer lag" /></Panel>
     </div>
+    <TrafficPanel />
   </>;
 }

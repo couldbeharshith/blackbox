@@ -20,6 +20,7 @@ CPU = "sum by(service) (blackbox_process_cpu_cores)"
 MEMORY = "sum by(service) (blackbox_process_memory_bytes) / 1048576"
 LAG = "sum(blackbox_kafka_consumer_lag)"
 WORKER_RATE = "sum(rate(blackbox_kafka_messages_processed_total[1m]))"
+PUBLISHED_RATE = 'sum(rate(blackbox_kafka_messages_published_total{outcome="accepted"}[1m]))'
 HTTP_DISTRIBUTION = 'sum by(le,service) (rate(blackbox_http_duration_seconds_bucket{route="/orders"}[1m]))'
 WORKER_DISTRIBUTION = "sum by(le,service) (rate(blackbox_worker_duration_seconds_bucket[1m]))"
 DISTRIBUTION = f"({HTTP_DISTRIBUTION}) or ({WORKER_DISTRIBUTION})"
@@ -225,7 +226,7 @@ async def overview(request: Request, window: str = "15m"):
         "rate": RATE, "errors": ERROR_RATE, "p95": P95,
         "p50": f"1000 * histogram_quantile(0.5, {DISTRIBUTION})",
         "p99": f"1000 * histogram_quantile(0.99, {DISTRIBUTION})",
-        "cpu": CPU, "memory": MEMORY, "lag": LAG, "worker_rate": WORKER_RATE,
+        "cpu": CPU, "memory": MEMORY, "lag": LAG, "worker_rate": WORKER_RATE, "published_rate": PUBLISHED_RATE,
     }
     instant_tasks = [available(instant(client, value), None) for value in queries.values()]
     chart_keys = ("traffic", "latency", "errors", "cpu", "memory", "lag")
@@ -240,6 +241,7 @@ async def overview(request: Request, window: str = "15m"):
         "summary": {key: (values or {}).get("gateway", (values or {}).get("value"))
                     for key, values in summaries.items()},
         "series": dict(zip(chart_keys, chart_results)),
+        "active_experiments": sum(row["status"] == "active" for row in request.app.state.experiments.active_targets),
         "service_metrics": {key: values or {} for key, values in summaries.items()},
         "infrastructure": request.app.state.infra.snapshot,
         "failures": failures["entries"],

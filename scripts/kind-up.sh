@@ -24,6 +24,15 @@ configure grafana-sources observability/grafana/provisioning/datasources
 configure grafana-providers observability/grafana/provisioning/dashboards
 configure grafana-dashboards observability/grafana/dashboards
 kubectl --context "$context" apply -k kubernetes
+demo="${BLACKBOX_DEMO:-false}"
+restart="${BLACKBOX_POD_RESTART:-false}"
+if [[ "$demo" == true && "$restart" == true ]]; then
+  k apply -f kubernetes/optional/pod-restart.yaml
+else
+  k delete -f kubernetes/optional/pod-restart.yaml --ignore-not-found
+fi
+k set env deployment/control deployment/gateway deployment/orders deployment/worker "BLACKBOX_DEMO=$demo"
+k set env deployment/control "BLACKBOX_POD_RESTART=$restart" "BLACKBOX_TRAFFIC_PROFILE=${BLACKBOX_TRAFFIC_PROFILE:-off}"
 kubectl --context "$context" apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
 kubectl --context "$context" -n kube-system patch deployment metrics-server --type=json \
   -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'

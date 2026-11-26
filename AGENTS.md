@@ -15,7 +15,7 @@ BLACKBOX is a local distributed-systems observability and chaos engineering lab.
 ## Commands
 
 ```sh
-cd frontend && bun install --frozen-lockfile && bun run build  # Build the web app.
+(cd frontend && bun install --frozen-lockfile && bun run build)  # Build the web app.
 uv sync --locked                  # Install the Python tools and dependencies.
 docker compose up --build -d      # Start the services and Kafka.
 docker compose down               # Stop Compose and keep volumes.
@@ -32,13 +32,16 @@ Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays 
 2. `orders.main.accept_order` returns 202 after Kafka acknowledges the event on `blackbox.orders`.
 3. `worker.main.consume` processes events in group `blackbox.worker` and commits the next offset after processing.
 4. `blackbox.telemetry` passes W3C context through HTTP and Kafka and emits correlated OTLP traces, metrics, and logs.
-5. The singleton control deployment owns the SQLite PVC. `backend.database.database` initializes the schema and enables WAL.
+5. The control API starts bounded traffic against the gateway and saves the selected profile and experiment history.
+6. The singleton control deployment owns the SQLite PVC. `backend.database.database` initializes the schema and enables WAL.
 
 ### Non-obvious details
 
 - `frontend/app/api/blackbox/[...path]/route.ts` forwards allowlisted same-origin requests to the control API.
 - Host ports are 3000 (dashboard), 3001 (Grafana), 8100 (control) and 8101 (gateway). Container HTTP ports are 8000.
 - `backend.telemetry_api` keeps the PromQL catalog and normalizes Loki and Tempo responses for the frontend.
+- In demo mode, services poll `/internal/faults/{target}` every 750 ms and enforce an absolute expiration even if control is unavailable.
+- `backend.experiments.Experiments.tick` samples Prometheus every five seconds during runs and compares recovery to the baseline.
 - Kafka uses three partitions. Orders and worker autoscalers cap at three replicas.
 
 ## Misc

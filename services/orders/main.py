@@ -12,11 +12,13 @@ from opentelemetry.trace import SpanKind
 from fastapi import FastAPI, Header, HTTPException, Request
 
 from blackbox.config import INTERNAL_KEY, KAFKA, TOPIC
+from blackbox.faults import Faults
 from blackbox.models import Order, OrderEvent
 from blackbox.telemetry import Telemetry, outgoing_headers, set_span_error
 
 logger = logging.getLogger(__name__)
 telemetry = Telemetry("orders")
+faults = Faults("orders", telemetry)
 published = telemetry.meter.create_counter("blackbox_kafka_messages_published")
 
 
@@ -42,7 +44,8 @@ async def lifespan(app: FastAPI):
     app.state.producer = None
     connection = asyncio.create_task(connect_producer(app))
     try:
-        yield
+        async with faults.lifespan():
+            yield
     finally:
         connection.cancel()
         await asyncio.gather(connection, return_exceptions=True)
@@ -60,6 +63,8 @@ async def health():
 
 @app.get("/readyz")
 async def ready(request: Request):
+    if faults.unready:
+        raise HTTPException(503, "Service failure experiment is active")
     if request.app.state.producer is None:
         raise HTTPException(503, "Kafka producer is connecting")
     return {"service": "orders", "status": "ready"}
@@ -72,6 +77,7 @@ async def accept_order(
 ):
     if not secrets.compare_digest(x_blackbox_key.encode(), INTERNAL_KEY.encode()) or not x_blackbox_user:
         raise HTTPException(403, "Internal gateway request required")
+    await faults.apply(http=True)
     producer = request.app.state.producer
     if producer is None:
         raise HTTPException(503, "Kafka producer is connecting")

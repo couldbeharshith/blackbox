@@ -7,8 +7,10 @@ from fastapi import FastAPI, Request
 from sqlalchemy import text
 
 from backend.database import database
+from backend.experiments import Experiments, router as experiment_router
 from backend.infrastructure import Infrastructure
 from backend.telemetry_api import router as telemetry_router
+from backend.traffic import Traffic, router as traffic_router
 from blackbox.telemetry import Telemetry
 
 telemetry = Telemetry("control")
@@ -21,12 +23,15 @@ async def lifespan(app: FastAPI):
         async with httpx.AsyncClient(timeout=4, limits=httpx.Limits(max_connections=40), trust_env=False) as http:
             app.state.http = http
             infra = app.state.infra = Infrastructure(http, telemetry)
-            sampler = asyncio.create_task(infra.run())
+            experiments = app.state.experiments = Experiments(http, app.state.sessions, infra, telemetry)
+            traffic = app.state.traffic = Traffic(http, app.state.sessions)
+            tasks = [asyncio.create_task(task) for task in (infra.run(), experiments.run(), traffic.run())]
             try:
                 yield
             finally:
-                sampler.cancel()
-                await asyncio.gather(sampler, return_exceptions=True)
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
                 await infra.close()
     finally:
         engine.dispose()
@@ -53,4 +58,6 @@ async def infrastructure(request: Request):
 
 
 app.include_router(telemetry_router)
+app.include_router(experiment_router)
+app.include_router(traffic_router)
 telemetry.instrument(app)
