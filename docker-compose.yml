@@ -1,0 +1,76 @@
+name: blackbox
+
+x-python: &python
+  image: blackbox-python:local
+  pull_policy: never
+  build: .
+  restart: unless-stopped
+
+x-app-env: &app-env
+  BLACKBOX_KAFKA: kafka:9092
+  BLACKBOX_GATEWAY_URL: http://gateway:8000
+  BLACKBOX_ORDERS_URL: http://orders:8000
+  BLACKBOX_WORKER_URL: http://worker:8000
+  BLACKBOX_JWT_SECRET: ${BLACKBOX_JWT_SECRET:-blackbox-local-demo-signing-key-v1}
+  BLACKBOX_INTERNAL_KEY: ${BLACKBOX_INTERNAL_KEY:-blackbox-local-control-key}
+  BLACKBOX_DEMO: ${BLACKBOX_DEMO:-false}
+
+services:
+  gateway:
+    <<: *python
+    command: [services.gateway.main:app, --host, 0.0.0.0, --port, "8000", --no-access-log]
+    environment: *app-env
+    ports: ["127.0.0.1:8101:8000"]
+
+  orders:
+    <<: *python
+    command: [services.orders.main:app, --host, 0.0.0.0, --port, "8000", --no-access-log]
+    environment: *app-env
+    depends_on: [kafka]
+
+  worker:
+    <<: *python
+    command: [services.worker.main:app, --host, 0.0.0.0, --port, "8000", --no-access-log]
+    environment: *app-env
+    depends_on: [kafka]
+
+  control:
+    <<: *python
+    command: [backend.main:app, --host, 0.0.0.0, --port, "8000", --no-access-log]
+    environment:
+      <<: *app-env
+      BLACKBOX_DATABASE_URL: sqlite:////app/data/blackbox.sqlite
+      BLACKBOX_TRAFFIC_PROFILE: ${BLACKBOX_TRAFFIC_PROFILE:-off}
+    volumes: [control-data:/app/data]
+    ports: ["127.0.0.1:8100:8000"]
+
+  kafka:
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: b2upgFyfR4-GbnFtVRtQiQ
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_NUM_PARTITIONS: "3"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: "24"
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9092'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  control-data:
+  kafka-data:

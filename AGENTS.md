@@ -4,21 +4,36 @@ This file provides guidance to all AI Agents when working with code in this repo
 
 ## Project
 
-BLACKBOX is a local distributed-systems observability and chaos engineering lab. The initial checkout is empty. Update this file as the implementation establishes the actual components.
+BLACKBOX is a local distributed-systems observability and chaos engineering lab. FastAPI services simulate order traffic through HTTP and a Kafka consumer group.
+
+- `services/` contains the gateway, orders producer, and worker.
+- `backend/` contains the control API and its SQLite setup. `blackbox/` holds shared Python models and settings.
+- `kubernetes/` contains native Kustomize manifests for the kind cluster.
 
 ## Commands
 
 ```sh
-git ls-remote origin  # Inspect remote refs.
+uv sync --locked                  # Install the Python tools and dependencies.
+docker compose up --build -d      # Start the services and Kafka.
+docker compose down               # Stop Compose and keep volumes.
+./scripts/kind-up.sh              # Build, load, and deploy into kind-blackbox.
 ```
 
 ## Runtime Dependencies
 
-The initial checkout has no runtime dependencies.
+Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays false while the Kafka clients connect. Metrics Server supplies pod resource usage and HPA inputs on kind.
 
 ## Architecture
 
-The initial checkout has no application entry points or data flow.
+1. `gateway.main.issue_token` signs 20-minute demo JWTs. POST `/orders` validates the token and forwards the order to the internal service.
+2. `orders.main.accept_order` returns 202 after Kafka acknowledges the event on `blackbox.orders`.
+3. `worker.main.consume` processes events in group `blackbox.worker` and commits the next offset after processing.
+4. The singleton control deployment owns the SQLite PVC. `backend.database.database` initializes the schema and enables WAL.
+
+### Non-obvious details
+
+- Host ports are 8100 (control) and 8101 (gateway). Container HTTP ports are 8000.
+- Kafka uses three partitions. Orders and worker autoscalers cap at three replicas.
 
 ## Misc
 
