@@ -1,0 +1,12 @@
+import os
+
+SERVICES = ("gateway", "orders", "worker")
+KAFKA = os.getenv("BLACKBOX_KAFKA", "localhost:9092")
+TOPIC = "blackbox.orders"
+GROUP = "blackbox.worker"
+GATEWAY_URL = os.getenv("BLACKBOX_GATEWAY_URL", "http://localhost:8001")
+ORDERS_URL = os.getenv("BLACKBOX_ORDERS_URL", "http://localhost:8002")
+WORKER_URL = os.getenv("BLACKBOX_WORKER_URL", "http://localhost:8003")
+INTERNAL_KEY = os.getenv("BLACKBOX_INTERNAL_KEY", "blackbox-local-control-key")
+JWT_SECRET = os.getenv("BLACKBOX_JWT_SECRET", "blackbox-local-demo-signing-key")
+DATABASE_URL = os.getenv("BLACKBOX_DATABASE_URL", "sqlite:///./data/blackbox.sqlite")
