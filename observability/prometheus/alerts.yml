@@ -1,0 +1,26 @@
+groups:
+  - name: blackbox
+    rules:
+      - alert: GatewayErrors
+        expr: |
+          sum(rate(blackbox_http_requests_total{service="gateway",status=~"5.."}[1m]))
+            / clamp_min(sum(rate(blackbox_http_requests_total{service="gateway"}[1m])), 0.001) > 0.1
+        for: 25s
+        labels: {severity: warning}
+        annotations: {summary: "Gateway HTTP 5xx exceeds 10%"}
+      - alert: OrdersElevatedP95
+        expr: |
+          histogram_quantile(0.95, sum by(le) (rate(blackbox_http_duration_seconds_bucket{service="orders",route="/orders"}[1m]))) > 0.35
+        for: 25s
+        labels: {severity: warning}
+        annotations: {summary: "Orders p95 exceeds 350 ms"}
+      - alert: WorkerBacklog
+        expr: sum(blackbox_kafka_consumer_lag) > 40
+        for: 25s
+        labels: {severity: warning}
+        annotations: {summary: "Worker group is more than 40 messages behind"}
+      - alert: TelemetryTargetDown
+        expr: up{job=~"blackbox-metrics|otel-collector|loki|tempo|grafana"} == 0
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: "A telemetry scrape target is unreachable"}

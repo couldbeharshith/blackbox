@@ -14,6 +14,7 @@ x-app-env: &app-env
   BLACKBOX_JWT_SECRET: ${BLACKBOX_JWT_SECRET:-blackbox-local-demo-signing-key-v1}
   BLACKBOX_INTERNAL_KEY: ${BLACKBOX_INTERNAL_KEY:-blackbox-local-control-key}
   BLACKBOX_DEMO: ${BLACKBOX_DEMO:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
 
 services:
   gateway:
@@ -40,6 +41,9 @@ services:
     environment:
       <<: *app-env
       BLACKBOX_DATABASE_URL: sqlite:////app/data/blackbox.sqlite
+      BLACKBOX_PROMETHEUS_URL: http://prometheus:9090
+      BLACKBOX_LOKI_URL: http://loki:3100
+      BLACKBOX_TEMPO_URL: http://tempo:3200
       BLACKBOX_TRAFFIC_PROFILE: ${BLACKBOX_TRAFFIC_PROFILE:-off}
     volumes: [control-data:/app/data]
     ports: ["127.0.0.1:8100:8000"]
@@ -71,6 +75,57 @@ services:
       timeout: 3s
       retries: 20
 
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.128.0
+    restart: unless-stopped
+    command: ["--config=/etc/blackbox/config.yml"]
+    volumes: ["./observability/otel-collector:/etc/blackbox:ro"]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=24h", "--storage.tsdb.retention.size=512MB"]
+    volumes:
+      - ./observability/prometheus:/etc/blackbox:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+
+  loki:
+    image: grafana/loki:3.5.5
+    restart: unless-stopped
+    command: ["-config.file=/etc/blackbox/config.yml"]
+    volumes:
+      - ./observability/loki:/etc/blackbox:ro
+      - loki-data:/tmp/loki
+
+  tempo:
+    image: grafana/tempo:2.8.2
+    restart: unless-stopped
+    command: ["-config.file=/etc/blackbox/config.yml"]
+    volumes:
+      - ./observability/tempo:/etc/blackbox:ro
+      - tempo-data:/tmp/tempo
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3001:3000"]
+
 volumes:
   control-data:
   kafka-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:

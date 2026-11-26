@@ -6,6 +6,8 @@ resources:
   - kafka.yaml
   - apps.yaml
   - scaling.yaml
+  - observability.yaml
+  - control-access.yaml
 configMapGenerator:
   - name: blackbox-config
     literals:
@@ -14,3 +16,7 @@ configMapGenerator:
       - BLACKBOX_ORDERS_URL=http://orders:8000
       - BLACKBOX_WORKER_URL=http://worker:8000
       - BLACKBOX_DATABASE_URL=sqlite:////app/data/blackbox.sqlite
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      - BLACKBOX_PROMETHEUS_URL=http://prometheus:9090
+      - BLACKBOX_LOKI_URL=http://loki:3100
+      - BLACKBOX_TEMPO_URL=http://tempo:3200

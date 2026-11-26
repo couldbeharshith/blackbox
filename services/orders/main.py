@@ -8,12 +8,16 @@ from uuid import uuid4
 
 from aiokafka import AIOKafkaProducer
 from aiokafka.errors import KafkaError
+from opentelemetry.trace import SpanKind
 from fastapi import FastAPI, Header, HTTPException, Request
 
 from blackbox.config import INTERNAL_KEY, KAFKA, TOPIC
 from blackbox.models import Order, OrderEvent
+from blackbox.telemetry import Telemetry, outgoing_headers, set_span_error
 
 logger = logging.getLogger(__name__)
+telemetry = Telemetry("orders")
+published = telemetry.meter.create_counter("blackbox_kafka_messages_published")
 
 
 async def connect_producer(app: FastAPI):
@@ -73,12 +77,33 @@ async def accept_order(
         raise HTTPException(503, "Kafka producer is connecting")
     event = OrderEvent(**order.model_dump(), order_id=uuid4(), user=x_blackbox_user,
                        created_at=datetime.now(timezone.utc))
-    await asyncio.sleep(random.uniform(0.025, 0.085))
-    try:
-        async with asyncio.timeout(4):
-            await producer.send_and_wait(TOPIC, key=event.order_id.bytes, value=event.model_dump_json().encode())
-    except (KafkaError, TimeoutError) as exc:
-        logger.exception("Order publish failed")
-        raise HTTPException(503, "Kafka could not accept the order") from exc
+    with telemetry.tracer.start_as_current_span("orders.prepare"):
+        await asyncio.sleep(random.uniform(0.025, 0.085))
+    await publish_order(producer, event)
     logger.info("Order accepted", extra={"order_id": str(event.order_id)})
     return {"order_id": event.order_id, "status": "queued"}
+
+
+async def publish_order(producer: AIOKafkaProducer, event: OrderEvent):
+    with telemetry.tracer.start_as_current_span(
+        "kafka.publish", kind=SpanKind.PRODUCER,
+        attributes={"messaging.system": "kafka", "messaging.destination.name": TOPIC,
+                    "messaging.operation.name": "publish", "messaging.message.id": str(event.order_id)},
+    ) as span:
+        try:
+            async with asyncio.timeout(4):
+                metadata = await producer.send_and_wait(
+                    TOPIC, key=event.order_id.bytes, value=event.model_dump_json().encode(),
+                    headers=outgoing_headers(),
+                )
+            span.set_attribute("messaging.kafka.offset", metadata.offset)
+        except (KafkaError, TimeoutError) as exc:
+            span.record_exception(exc)
+            set_span_error(span, "Kafka publish failed")
+            published.add(1, {**telemetry.labels, "outcome": "failed"})
+            logger.exception("Order publish failed")
+            raise HTTPException(503, "Kafka could not accept the order") from exc
+        published.add(1, {**telemetry.labels, "outcome": "accepted"})
+
+
+telemetry.instrument(app)

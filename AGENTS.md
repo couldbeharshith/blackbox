@@ -7,7 +7,8 @@ This file provides guidance to all AI Agents when working with code in this repo
 BLACKBOX is a local distributed-systems observability and chaos engineering lab. FastAPI services simulate order traffic through HTTP and a Kafka consumer group.
 
 - `services/` contains the gateway, orders producer, and worker.
-- `backend/` contains the control API and its SQLite setup. `blackbox/` holds shared Python models and settings.
+- `backend/` contains the control API, telemetry queries, infrastructure polling, and SQLite setup. `blackbox/` holds shared Python models and settings.
+- `observability/` provisions Collector, Prometheus, Loki, Tempo, and Grafana.
 - `kubernetes/` contains native Kustomize manifests for the kind cluster.
 
 ## Commands
@@ -21,18 +22,20 @@ docker compose down               # Stop Compose and keep volumes.
 
 ## Runtime Dependencies
 
-Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays false while the Kafka clients connect. Metrics Server supplies pod resource usage and HPA inputs on kind.
+Kafka 3.9.1 runs in single-broker KRaft mode. Orders and worker readiness stays false while the Kafka clients connect. Metrics Server supplies pod resource usage and HPA inputs on kind. The Collector serves Prometheus metrics, sends OTLP logs to Loki, and forwards spans to Tempo.
 
 ## Architecture
 
 1. `gateway.main.issue_token` signs 20-minute demo JWTs. POST `/orders` validates the token and forwards the order to the internal service.
 2. `orders.main.accept_order` returns 202 after Kafka acknowledges the event on `blackbox.orders`.
 3. `worker.main.consume` processes events in group `blackbox.worker` and commits the next offset after processing.
-4. The singleton control deployment owns the SQLite PVC. `backend.database.database` initializes the schema and enables WAL.
+4. `blackbox.telemetry` passes W3C context through HTTP and Kafka and emits correlated OTLP traces, metrics, and logs.
+5. The singleton control deployment owns the SQLite PVC. `backend.database.database` initializes the schema and enables WAL.
 
 ### Non-obvious details
 
 - Host ports are 8100 (control) and 8101 (gateway). Container HTTP ports are 8000.
+- `backend.telemetry_api` keeps the PromQL catalog and normalizes Loki and Tempo responses for the frontend.
 - Kafka uses three partitions. Orders and worker autoscalers cap at three replicas.
 
 ## Misc

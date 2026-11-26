@@ -6,18 +6,24 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import jwt
 from fastapi import Depends, FastAPI, HTTPException, Request
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from opentelemetry.trace import get_current_span
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from blackbox.config import INTERNAL_KEY, JWT_SECRET, ORDERS_URL
 from blackbox.models import Credentials, Order
+from blackbox.telemetry import Telemetry, set_span_error
 
 DEMO_USERS = {"operator": "blackbox-demo", "observer": "blackbox-demo"}
+telemetry = Telemetry("gateway")
 bearer = HTTPBearer(auto_error=False)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with httpx.AsyncClient(timeout=6, limits=httpx.Limits(max_connections=50)) as client:
+    async with httpx.AsyncClient(timeout=6, limits=httpx.Limits(max_connections=50), trust_env=False) as client:
+        HTTPXClientInstrumentor.instrument_client(client, tracer_provider=telemetry.trace_provider,
+                                                   meter_provider=telemetry.meter_provider)
         app.state.client = client
         yield
 
@@ -63,6 +69,11 @@ def authenticated_user(credentials: HTTPAuthorizationCredentials | None = Depend
 
 @app.post("/orders", status_code=202)
 async def create_order(order: Order, request: Request, user: str = Depends(authenticated_user)):
+    with telemetry.tracer.start_as_current_span("gateway.route_order"):
+        return await route_order(order, request, user)
+
+
+async def route_order(order: Order, request: Request, user: str):
     try:
         async with asyncio.timeout(8):
             response = await request.app.state.client.post(
@@ -71,8 +82,15 @@ async def create_order(order: Order, request: Request, user: str = Depends(authe
                 headers={"x-blackbox-key": INTERNAL_KEY, "x-blackbox-user": user},
             )
     except (httpx.RequestError, TimeoutError) as exc:
+        get_current_span().record_exception(exc)
+        set_span_error(get_current_span(), "Order service unreachable")
         raise HTTPException(502, "Order service could not be reached") from exc
+    get_current_span().set_attribute("http.response.status_code", response.status_code)
     if response.status_code != 202:
+        set_span_error(get_current_span(), "Order rejected")
         raise HTTPException(response.status_code if 400 <= response.status_code <= 599 else 502,
                             "Order service could not accept the request")
     return response.json()
+
+
+telemetry.instrument(app)

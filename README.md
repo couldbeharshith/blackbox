@@ -31,3 +31,9 @@ Install Docker, kind, and kubectl for the Kubernetes path. The script uses a ded
 kubectl --context kind-blackbox -n blackbox get pods,hpa
 kind delete cluster --name blackbox
 ```
+
+## Telemetry
+
+The services emit OTLP over HTTP to the Collector. Prometheus scrapes the Collector, Loki ingests OTLP logs, and Tempo receives spans over OTLP/gRPC. Grafana is available at [localhost:3001](http://localhost:3001). The gateway returns the request's trace ID in `X-Blackbox-Trace`.
+
+HTTP uses W3C Trace Context. Orders injects the publish span into the Kafka message headers and the worker restores it as the parent context when consuming the message.
