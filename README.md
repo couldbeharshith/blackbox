@@ -124,12 +124,18 @@ BLACKBOX_BROWSER_DEMO=1 bun run test:e2e
 
 Set `BLACKBOX_CAPTURE_DIR=../docs/media` when running Playwright to save screenshots. After a completed latency experiment, `bun run record:demo` records the live flow into `docs/media/demo.webm`. Use `BLACKBOX_CHROMIUM` for an existing Chromium executable and `BLACKBOX_BROWSER_URL` for an alternate frontend address. Run the experimental pytest and Playwright suites in sequence because they control the same demo stack.
 
+## Verification results
+
+- 20 unit tests, six live API integration tests, and five Playwright tests passed. The live tests used the pinned services as local processes and exercised the Kafka flow, trace and log correlation, all five application-level faults, and recovery history.
+- The steady, bursty, and concurrent k6 profiles passed. Both app images built and served a request in individual Docker smoke tests.
+- The Compose configuration and all 33 Kubernetes resources passed validation. The live kind pod replacement test was skipped because the verification environment could not start the cluster.
+
 ## Known limitations
 
 - The system uses a single Kafka broker, SQLite writer, and instances of the telemetry storage services. The kind telemetry volumes are ephemeral.
 - Demo credentials and opt-in fault controls are for a local environment. Compose publishes its ports on loopback.
 - Worker delivery is at least once. A crash between fulfillment and offset commit can replay the event.
 - Prometheus uses five-second scrapes and recovery uses recent metric windows. Brief faults can have too few samples for a reported recovery time. Concurrent experiments on different targets can affect shared signals.
-- The live tests and captures used the pinned services as local processes. The verification environment's rootless Docker storage ran out of space during full-stack Compose verification, and its lack of cgroup delegation blocked kind startup. The Compose configuration and Kubernetes manifests passed validation.
+- The verification environment’s rootless Docker storage ran out of space during full-stack Compose startup. Its lack of cgroup delegation blocked kind startup.
 
 [MIT license](LICENSE)
